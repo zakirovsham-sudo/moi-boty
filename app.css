@@ -124,6 +124,24 @@ h1 { margin: 0; font-weight: 200; font-size: 30px; letter-spacing: .2px; line-he
 .state i { width: 8px; height: 8px; border-radius: 50%; background: var(--gain); }
 .state.pause i { background: var(--tab); }
 .state.bad i { background: var(--loss); }
+/* История закрытых сделок системы */
+.hist-btn {
+  display: block; width: 100%; min-height: 44px; margin-top: 12px; border: 0; border-radius: 12px;
+  background: rgba(243, 246, 248, .14); font-size: 15px;
+}
+.hist-btn[aria-expanded="true"] { background: rgba(243, 246, 248, .24); }
+.hist { margin-top: 10px; border-top: 1px solid var(--line); }
+.hist-note { margin: 10px 0 4px; color: var(--mute); font-size: 13.5px; }
+.hist-note b { font: 700 15px var(--num); font-variant-numeric: tabular-nums; }
+.hrow { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(243, 246, 248, .12); }
+.hrow:last-child { border-bottom: 0; }
+.ht { display: flex; align-items: baseline; gap: 8px; }
+.ht b { font: 800 18px/1.1 var(--num); font-stretch: condensed; }
+.ht span { color: var(--mute); font-size: 13px; }
+.hl small, .hr small { display: block; margin-top: 3px; color: var(--mute); font-size: 12.5px; }
+.hr { text-align: right; white-space: nowrap; }
+.hr b { font: 800 18px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+
 .pause-btn {
   display: block; width: 100%; min-height: 44px; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px;
   background: transparent; font-size: 15px;

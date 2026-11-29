@@ -71,6 +71,47 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
     var d = new Date(min * 60000);
     return ("0" + d.getDate()).slice(-2) + "." + ("0" + (d.getMonth() + 1)).slice(-2) + " " + hhmm(min * 60);
   }
+  function duration(min) {
+    if (!min) return "";
+    if (min < 120) return min + " мин";
+    if (min < 72 * 60) return Math.round(min / 60) + " ч";
+    return Math.round(min / 1440) + " дн";
+  }
+
+  // История закрытых сделок системы: открывается кнопкой в карточке системы.
+  function historyList(s) {
+    var box = el("div", "hist");
+    if (!s.hist.length) {
+      box.appendChild(el("p", "hist-note", "История не поместилась в кнопку бота. Нажмите «Обновить» и откройте приложение снова."));
+      return box;
+    }
+    var sum = 0, plus = 0;
+    s.hist.forEach(function (h) { sum += h.res; if (h.res > 0) plus += 1; });
+    var head = el("p", "hist-note");
+    head.appendChild(document.createTextNode((s.hist.length < s.closedN ? "Последние " + s.hist.length + " из " + s.closedN : "Все " + s.hist.length) +
+      ": итог "));
+    head.appendChild(el("b", tone(sum), money(sum) + " USDT"));
+    head.appendChild(document.createTextNode(", в плюсе " + plus + " из " + s.hist.length + "."));
+    box.appendChild(head);
+    s.hist.forEach(function (h) {
+      var row = el("div", "hrow");
+      var left = el("div", "hl");
+      var title = el("div", "ht");
+      title.appendChild(el("b", "", h.coin));
+      title.appendChild(el("span", "", (h.short ? "шорт" : "лонг") + (h.lev > 1 ? " " + h.lev + "×" : "")));
+      left.appendChild(title);
+      left.appendChild(el("small", "", [dayTime(h.closed), duration(h.dur), h.how].filter(Boolean).join(", ")));
+      var right = el("div", "hr");
+      right.appendChild(el("b", tone(h.res), money(h.res)));
+      right.appendChild(el("small", "", (h.pct !== null && h.pct !== undefined ? pct(h.pct) + " от " : "вложено ") +
+        (h.stake !== null && h.stake !== undefined ? fixed(Number(h.stake), 2) : "—")));
+      row.appendChild(left);
+      row.appendChild(right);
+      box.appendChild(row);
+    });
+    return box;
+  }
+
   function num(name) { var m = String(name).match(/№\d+/); return m ? m[0] : ""; }
 
   // ---------- Telegram ----------
@@ -100,7 +141,7 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
   function prepare(p) {
     var systems = (Array.isArray(p.s) ? p.s : []).map(function (r) {
       return { id: String(r[0]), name: String(r[1]), st: Number(r[2]) || 0, closed: Number(r[3]) || 0,
-               closedN: Number(r[4]) || 0, grp: !!r[5], acct: Number(r[6]) || 0, trades: [] };
+               closedN: Number(r[4]) || 0, grp: !!r[5], acct: Number(r[6]) || 0, trades: [], hist: [] };
     });
     (Array.isArray(p.d) ? p.d : []).forEach(function (r) {
       var s = systems[Number(r[0])];
@@ -108,6 +149,12 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
       s.trades.push({ id: Number(r[1]), coin: String(r[2]), short: Number(r[3]) < 0, lev: Number(r[4]) || 1,
                       stake: r[5], res: Number(r[6]) || 0, pct: r[7], stop: r[8], stopSum: r[9],
                       entry: r[10], now: r[11], opened: r[12] });
+    });
+    (Array.isArray(p.h) ? p.h : []).forEach(function (r) {
+      var s = systems[Number(r[0])];
+      if (!s) return;
+      s.hist.push({ coin: String(r[1]), short: Number(r[2]) < 0, lev: Number(r[3]) || 1, stake: r[4], res: Number(r[5]) || 0,
+                    pct: r[6], how: String(r[7] || ""), closed: Number(r[8]) || 0, dur: Number(r[9]) || 0 });
     });
     systems.forEach(function (s) {
       s.open = s.trades.reduce(function (a, t) { return a + t.res; }, 0);
@@ -231,6 +278,21 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
         fact(dl, "Закрытые (" + s.closedN + ")", money(s.closed), tone(s.closed));
         fact(dl, "Счёт системы", fixed(s.acct, 0) + " USDT");
         card.appendChild(dl);
+        if (s.closedN > 0) {
+          var hb = button("hist-btn", "История сделок (" + s.closedN + ")");
+          var list = null;
+          hb.setAttribute("aria-expanded", "false");
+          hb.addEventListener("click", function () {
+            var open = hb.getAttribute("aria-expanded") !== "true";
+            hb.setAttribute("aria-expanded", String(open));
+            hb.textContent = open ? "Скрыть историю" : hb.dataset.label;
+            if (open && !list) { list = historyList(s); card.insertBefore(list, hb.nextSibling); }
+            if (list) list.hidden = !open;
+          });
+          card.appendChild(hb);
+        } else {
+          card.appendChild(el("p", "hist-note", "Закрытых сделок пока нет."));
+        }
         if (s.st === 0) {
           var p = button("pause-btn", "Пауза входов");
           p.setAttribute("aria-label", "Пауза входов: " + s.name);

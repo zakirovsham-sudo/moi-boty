@@ -205,103 +205,104 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
     dl.appendChild(el("dd", cls || "", value));
   }
 
-  function renderTrades(data) {
-    var box = $("trades");
-    box.textContent = "";
-    var withTrades = data.systems.filter(function (s) { return s.trades.length; });
-    var total = withTrades.reduce(function (a, s) { return a + s.trades.length; }, 0);
-    $("n-trades").textContent = String(total);
-    if (data.lvl >= 2) {
-      box.appendChild(el("p", "empty", "Сделок слишком много, чтобы передать их в приложение. Нажмите в чате «Открытые сделки» — там у каждой есть «Закрыть»."));
-      return;
-    }
-    if (!withTrades.length) { box.appendChild(el("p", "empty", "Открытых сделок сейчас нет.")); return; }
-    withTrades.forEach(function (s) {
-      var g = el("section", "group");
-      var head = el("div", "group-head");
-      head.appendChild(el("h2", "", s.name));
-      head.appendChild(el("span", "", "открыто " + s.trades.length));
-      g.appendChild(head);
-      s.trades.forEach(function (t) {
-        var card = el("article", "trade");
-        var row = el("div", "trade-row");
-        var left = el("div");
-        left.appendChild(el("div", "coin", t.coin));
-        left.appendChild(el("span", "side", (t.short ? "шорт, ставка на падение" : "лонг, ставка на рост") + (t.lev > 1 ? " · плечо " + t.lev + "×" : "")));
-        var right = el("div", "res");
-        right.appendChild(el("b", tone(t.res), money(t.res)));
-        right.appendChild(el("small", "", t.pct !== null && t.pct !== undefined ? pct(t.pct) + " залога" : "USDT"));
-        row.appendChild(left);
-        row.appendChild(right);
-        card.appendChild(row);
-        var dl = el("dl", "facts");
-        fact(dl, "Залог", t.stake !== null && t.stake !== undefined ? fixed(Number(t.stake), 2) + " USDT" : null);
-        if (t.entry !== null && t.entry !== undefined) fact(dl, "Вход → сейчас", price(t.entry) + " → " + price(t.now));
-        if (t.stop !== null && t.stop !== undefined) {
-          fact(dl, "Стоп", price(t.stop) + (t.stopSum !== null && t.stopSum !== undefined ? " (≈ " + money(Number(t.stopSum)) + ")" : ""),
-               t.stopSum !== null && t.stopSum !== undefined ? tone(Number(t.stopSum)) : "");
-        }
-        fact(dl, "Открыта", dayTime(t.opened));
-        card.appendChild(dl);
-        var b = button("close", "Закрыть сделку");
-        b.setAttribute("aria-label", "Закрыть сделку " + t.coin + " в системе " + s.name);
-        b.addEventListener("click", function () { send({ c: "close", b: s.id, t: t.id }, b, "Передаю боту…"); });
-        card.appendChild(b);
-        g.appendChild(card);
-      });
-      box.appendChild(g);
-    });
-    var quiet = data.systems.length - withTrades.length;
-    if (quiet > 0) box.appendChild(el("p", "rest", "У остальных систем (" + quiet + ") открытых сделок нет."));
+  // Список ботов (владелец 29.11.2026: «чтобы шло название бота, нажимаешь — раскрывается, вылазят сделки по этому боту,
+  // так же, как сделана история сделок: кратенько, аккуратненько. И на каждой сделке кнопка закрыть»).
+  function tradeRow(s, t) {
+    var row = el("div", "orow");
+    var left = el("div", "ol");
+    var title = el("div", "ht");
+    title.appendChild(el("b", "", t.coin));
+    title.appendChild(el("span", "", (t.short ? "шорт" : "лонг") + (t.lev > 1 ? " " + t.lev + "×" : "")));
+    left.appendChild(title);
+    var bits = [];
+    if (t.stake !== null && t.stake !== undefined) bits.push("вложено " + fixed(Number(t.stake), 2));
+    if (t.stopSum !== null && t.stopSum !== undefined) bits.push("если стоп ≈ " + money(Number(t.stopSum)));
+    left.appendChild(el("small", "", bits.join(", ")));
+    var mid = el("div", "om");
+    mid.appendChild(el("b", tone(t.res), money(t.res)));
+    mid.appendChild(el("small", "", t.pct !== null && t.pct !== undefined ? pct(t.pct) : ""));
+    var b = button("close-sm", "Закрыть");
+    b.setAttribute("aria-label", "Закрыть сделку " + t.coin + " в системе " + s.name);
+    b.addEventListener("click", function () { send({ c: "close", b: s.id, t: t.id }, b, "…"); });
+    row.appendChild(left);
+    row.appendChild(mid);
+    row.appendChild(b);
+    return row;
   }
 
-  function renderSystems(data) {
-    var box = $("systems");
+  function botPanel(s, data) {
+    var panel = el("div", "bot-panel");
+    if (data.lvl >= 2) {
+      panel.appendChild(el("p", "hist-note", "Сделки не поместились в кнопку бота. Нажмите в чате «Мои боты» — там у каждой сделки есть «Закрыть»."));
+    } else if (s.trades.length) {
+      s.trades.forEach(function (t) { panel.appendChild(tradeRow(s, t)); });
+    } else {
+      panel.appendChild(el("p", "hist-note", "Открытых сделок нет."));
+    }
+    var actions = el("div", "bot-actions");
+    if (s.closedN > 0) {
+      var hb = button("hist-btn", "История сделок (" + s.closedN + ")");
+      var list = null;
+      hb.setAttribute("aria-expanded", "false");
+      hb.addEventListener("click", function () {
+        var open = hb.getAttribute("aria-expanded") !== "true";
+        hb.setAttribute("aria-expanded", String(open));
+        hb.textContent = open ? "Скрыть историю" : hb.dataset.label;
+        if (open && !list) { list = historyList(s); panel.appendChild(list); }
+        if (list) list.hidden = !open;
+      });
+      actions.appendChild(hb);
+    }
+    if (s.st === 0) {
+      var pb = button("pause-btn", "Пауза входов");
+      pb.setAttribute("aria-label", "Пауза входов: " + s.name);
+      pb.addEventListener("click", function () { send({ c: "pause", b: s.id }, pb, "Передаю боту…"); });
+      actions.appendChild(pb);
+    }
+    if (actions.childNodes.length) panel.appendChild(actions);   // история раскрывается ниже кнопок
+    return panel;
+  }
+
+  function renderBots(data) {
+    var box = $("bots");
     box.textContent = "";
-    $("n-systems").textContent = String(data.systems.length);
     [["Прибыльные и пока без закрытых", false], ["Убыточные и серии с усреднением", true]].forEach(function (b) {
       var list = data.systems.filter(function (s) { return s.sep === b[1]; });
       if (!list.length) return;
       box.appendChild(el("h2", "block-title", b[0]));
       list.forEach(function (s) {
-        var card = el("article", "sys");
-        var head = el("div", "sys-head");
-        head.appendChild(el("h3", "", s.name));
+        var item = el("section", "bot");
+        var head = button("bot-head", "");
+        head.setAttribute("aria-expanded", "false");
+        var name = el("span", "bot-name");
+        name.appendChild(el("b", "", s.name));
         var st = STATES[s.st] || STATES[3];
-        var chip = el("span", "state " + st[1]);
-        chip.appendChild(el("i"));
-        chip.appendChild(document.createTextNode(st[0]));
-        head.appendChild(chip);
-        card.appendChild(head);
-        var dl = el("dl", "facts");
-        fact(dl, "Открытые сейчас (" + s.trades.length + ")", data.lvl >= 2 ? "—" : money(s.open), tone(s.open));
-        fact(dl, "Закрытые (" + s.closedN + ")", money(s.closed), tone(s.closed));
-        fact(dl, "Счёт системы", fixed(s.acct, 0) + " USDT");
-        card.appendChild(dl);
-        if (s.closedN > 0) {
-          var hb = button("hist-btn", "История сделок (" + s.closedN + ")");
-          var list = null;
-          hb.setAttribute("aria-expanded", "false");
-          hb.addEventListener("click", function () {
-            var open = hb.getAttribute("aria-expanded") !== "true";
-            hb.setAttribute("aria-expanded", String(open));
-            hb.textContent = open ? "Скрыть историю" : hb.dataset.label;
-            if (open && !list) { list = historyList(s); card.insertBefore(list, hb.nextSibling); }
-            if (list) list.hidden = !open;
-          });
-          card.appendChild(hb);
-        } else {
-          card.appendChild(el("p", "hist-note", "Закрытых сделок пока нет."));
-        }
-        if (s.st === 0) {
-          var p = button("pause-btn", "Пауза входов");
-          p.setAttribute("aria-label", "Пауза входов: " + s.name);
-          p.addEventListener("click", function () { send({ c: "pause", b: s.id }, p, "Передаю боту…"); });
-          card.appendChild(p);
-        }
-        box.appendChild(card);
+        var sub = el("small", "state " + st[1]);
+        sub.appendChild(el("i"));
+        sub.appendChild(document.createTextNode(st[0] + (data.lvl >= 2 ? "" : s.trades.length ? ", открыто " + s.trades.length : ", открытых нет") +
+          (s.closedN ? ", закрыто " + s.closedN + ": " + money(s.closed) : "")));
+        name.appendChild(sub);
+        var sum = el("span", "bot-sum");
+        sum.appendChild(el("b", tone(s.open), data.lvl >= 2 ? "—" : money(s.open)));
+        sum.appendChild(el("small", "", "сейчас, USDT"));
+        var arrow = el("span", "chev");
+        arrow.setAttribute("aria-hidden", "true");
+        head.appendChild(name);
+        head.appendChild(sum);
+        head.appendChild(arrow);
+        item.appendChild(head);
+        var panel = null;
+        head.addEventListener("click", function () {
+          var open = head.getAttribute("aria-expanded") !== "true";
+          head.setAttribute("aria-expanded", String(open));
+          if (open && !panel) { panel = botPanel(s, data); item.appendChild(panel); }
+          if (panel) panel.hidden = !open;
+        });
+        box.appendChild(item);
       });
     });
+    var n = data.systems.reduce(function (a, s) { return a + s.trades.length; }, 0);
+    $("n-open").textContent = data.lvl >= 2 ? "" : "Открытых сделок: " + n + ". Нажмите на бота, чтобы увидеть его сделки.";
   }
 
   function showAge(t) {
@@ -312,25 +313,12 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
     a.classList.toggle("old", min >= 3);
   }
 
-  function tabs() {
-    var tt = $("tab-trades"), ts = $("tab-systems");
-    function pick(trades) {
-      tt.setAttribute("aria-selected", String(trades));
-      ts.setAttribute("aria-selected", String(!trades));
-      $("view-trades").hidden = !trades;
-      $("view-systems").hidden = trades;
-    }
-    tt.addEventListener("click", function () { pick(true); });
-    ts.addEventListener("click", function () { pick(false); });
-  }
-
   function start() {
     tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) {
       try { tg.ready(); tg.expand(); } catch (e) { /* вне Telegram */ }
       try { tg.setHeaderColor("#435664"); tg.setBackgroundColor("#435664"); } catch (e) { /* старый Telegram */ }
     }
-    tabs();
     var r = $("refresh");
     r.dataset.label = "Обновить";
     r.addEventListener("click", function () { send({ c: "refresh" }, null); });
@@ -341,12 +329,10 @@ var RAW_HASH = (function () { try { return String(window.location.hash || ""); }
       var data = prepare(p);
       showAge(data.t);
       renderTotals(data);
-      renderTrades(data);
-      renderSystems(data);
+      renderBots(data);
       setInterval(function () { showAge(data.t); }, 30000);
     }).catch(function (e) {
-      $("n-trades").textContent = "0";
-      $("trades").appendChild(el("p", "empty", e && e.message === "старый браузер"
+      $("bots").appendChild(el("p", "empty", e && e.message === "старый браузер"
         ? "Telegram на этом телефоне слишком старый для приложения. Обновите Telegram или пользуйтесь кнопками в чате."
         : "Нет данных. Откройте приложение кнопкой «📱 Мои боты» внизу чата с ботом или нажмите «Обновить»."));
     });

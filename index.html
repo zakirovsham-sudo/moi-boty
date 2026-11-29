@@ -33,19 +33,9 @@
 
   <section id="totals" class="totals"></section>
 
-  <nav class="switch" role="tablist" aria-label="Что показать">
-    <button type="button" role="tab" id="tab-trades" aria-selected="true">Сделки <b id="n-trades">0</b></button>
-    <button type="button" role="tab" id="tab-systems" aria-selected="false">Системы <b id="n-systems">0</b></button>
-  </nav>
-
-  <section id="view-trades" role="tabpanel" aria-labelledby="tab-trades">
-    <p class="hint">Нажмите «Закрыть сделку» — бот в чате спросит «Да, закрыть». Без этого ничего не закроется.</p>
-    <div id="trades"></div>
-  </section>
-  <section id="view-systems" role="tabpanel" aria-labelledby="tab-systems" hidden>
-    <p class="hint">«История сделок» — каждая закрытая сделка: сколько вложено, итог в USDT и в % от вложенного, как закрылась. «Пауза входов»: система не открывает новых сделок, открытые доводит сама; бот спросит подтверждение в чате.</p>
-    <div id="systems"></div>
-  </section>
+  <p class="hint" id="n-open"></p>
+  <p class="hint">«Закрыть» у сделки — бот в чате спросит «Да, закрыть». Без этого ничего не закроется.</p>
+  <div id="bots"></div>
 </main>
 </body>
 </html>
